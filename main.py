@@ -61,15 +61,16 @@ def monitor(progress_threaded, total_threaded, progress_single, total_single, do
         with print_lock:
             sys.stdout.write("\033[H\033[J")
 
-            print("=== Multi-threaded Download ===")
-            for i in range(total_threaded):
-                percent = progress_threaded.get(i, 0)
-                print(f"Thread {i + 1:02d}: {render_progress_bar(percent)}")
-
-            print("\n=== Single-thread Download ===")
-            total_progress = sum(progress_single.get(i, 0) for i in range(total_single))
-            overall_percent = total_progress // total_single if total_single else 100
-            print(f"Overall: {render_progress_bar(overall_percent)}")
+            if not done_flags["threaded"]:
+                print("=== Multi-threaded Download ===")
+                for i in range(total_threaded):
+                    percent = progress_threaded.get(i, 0)
+                    print(f"Thread {i + 1:02d}: {render_progress_bar(percent)}")
+            else:
+                print("\n=== Single-thread Download ===")
+                total_progress = sum(progress_single.get(i, 0) for i in range(total_single))
+                overall_percent = total_progress // total_single if total_single else 100
+                print(f"Progress: {render_progress_bar(overall_percent)}")
 
             sys.stdout.flush()
 
@@ -115,17 +116,13 @@ def main():
     progress_single = {}
     done_flags = {"threaded": False, "single": False}
 
-    t1 = threading.Thread(target=threaded_download, args=(urls, folder1, results, progress_threaded, done_flags))
-    t2 = threading.Thread(target=single_download, args=(urls, folder2, results, progress_single, done_flags))
-    t1.start()
-    t2.start()
-
-    monitor_thread = threading.Thread(target=monitor,
-                                      args=(progress_threaded, len(urls), progress_single, len(urls), done_flags))
+    monitor_thread = threading.Thread(target=monitor, args=(progress_threaded, len(urls), progress_single, len(urls), done_flags))
     monitor_thread.start()
 
-    t1.join()
-    t2.join()
+    threaded_download(urls, folder1, results, progress_threaded, done_flags)
+
+    single_download(urls, folder2, results, progress_single, done_flags)
+
     monitor_thread.join()
 
     print("\n\n=== Download Report ===")
