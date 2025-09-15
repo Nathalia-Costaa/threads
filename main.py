@@ -15,14 +15,23 @@ def clear_folder(folder):
     os.makedirs(folder, exist_ok=True)
 
 
+def update_progress(progress_dict, index, percent):
+    if print_lock.acquire(blocking=False):
+        try:
+            progress_dict[index] = percent
+        finally:
+            print_lock.release()
+    else:
+        pass
+
+
 def download_image(url, folder, index, progress_dict):
     try:
         response = requests.get(url, timeout=10, stream=True)
         if "image" not in response.headers.get("Content-Type", ""):
-            progress_dict[index] = 100
+            update_progress(progress_dict, index, 100)
             return
 
-        # Always save with a unique index-based filename
         content_type = response.headers.get("Content-Type", "")
         extension = ".jpg" if "jpeg" in content_type else ".png" if "png" in content_type else ".jpg"
         filename = os.path.join(folder, f"image_{index+1}{extension}")
@@ -36,9 +45,10 @@ def download_image(url, folder, index, progress_dict):
                     f.write(chunk)
                     downloaded += len(chunk)
                     percent = floor((downloaded / total_size) * 100) if total_size else 100
-                    progress_dict[index] = percent
-    except:
-        progress_dict[index] = 100
+                    update_progress(progress_dict, index, percent)
+
+    except Exception:
+        update_progress(progress_dict, index, 100)
 
 
 def render_progress_bar(percent, length=30):
